@@ -3,7 +3,7 @@
 // who inspects network requests. For production, proxy through a backend.
 
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-const MODEL = "gemini-1.5-flash-latest";
+const MODEL = "gemini-2.5-flash";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
 export type GeminiMessage = { role: "user" | "model"; text: string };
