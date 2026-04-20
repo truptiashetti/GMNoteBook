@@ -324,4 +324,19 @@ do $$ begin
   alter publication supabase_realtime add table public.shared_notes;
 exception when duplicate_object then null; end $$;
 
+-- =====================================================================
+-- STORAGE (Auto-create notes bucket and policies)
+-- =====================================================================
+insert into storage.buckets (id, name, public) 
+values ('notes', 'notes', true) 
+on conflict (id) do nothing;
+
+do $$ begin
+  create policy "Public Access" on storage.objects for select using ( bucket_id = 'notes' );
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create policy "Auth Insert" on storage.objects for insert with check ( bucket_id = 'notes' and auth.role() = 'authenticated' );
+exception when duplicate_object then null; end $$;
+
 -- Done. Backend is ready 🎉

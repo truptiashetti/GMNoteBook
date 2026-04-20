@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -10,8 +11,8 @@ import Placeholder from "@tiptap/extension-placeholder";
 import {
   ArrowLeft, Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered,
   Image as ImageIcon, Link as LinkIcon, AlignLeft, AlignCenter, AlignRight,
-  Check, Brain, Undo2, Redo2, Printer, Search, ChevronDown, Minus, Plus,
-  Heading1, Heading2, Heading3, Quote, Code, Pilcrow, Type, Star, FileText,
+  Check, Save, Undo2, Redo2, Printer, Search, ChevronDown, Minus, Plus,
+  Heading1, Heading2, Heading3, Quote, Code, Pilcrow, Type, FileText, Trash2
 } from "lucide-react";
 import { useNotesStore, SUBJECTS } from "@/lib/notesStore";
 import { NoteQuizModal } from "@/components/NoteQuizModal";
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/dashboard/notes/$noteId")({
 
 function NoteEditorPage() {
   const { noteId } = Route.useParams();
-  const { get, update, uploadFile } = useNotesStore();
+  const { get, update, uploadFile, isLoaded, notes, add, remove } = useNotesStore();
   const navigate = useNavigate();
   const note = get(noteId);
 
@@ -91,6 +92,27 @@ function NoteEditorPage() {
     },
   });
 
+  const loadedNoteId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (editor && note && loadedNoteId.current !== note.id) {
+      const formattedHtml = (note.html || "")
+        .replaceAll("Open original document", "Open Notes")
+        .replaceAll("Open PDF", "Open Notes")
+        .replace(/<p><a href="(.*?)" target="_blank".*?>Open Notes<\/a><\/p>/g, (match, url) => {
+          if (url.startsWith("blob:") || url.includes(".pdf") || url.includes("supabase.co/storage")) {
+            return `<iframe src="${url}" title="PDF Viewer"></iframe>`;
+          }
+          return match;
+        });
+      
+      editor.commands.setContent(formattedHtml);
+      setTitle(note.title ?? "");
+      setSubject(note.subject ?? SUBJECTS[0]);
+      loadedNoteId.current = note.id;
+    }
+  }, [editor, note]);
+
   // Persist title/subject (debounced)
   useEffect(() => {
     if (!note) return;
@@ -100,6 +122,17 @@ function NoteEditorPage() {
     }, 500);
     return () => clearTimeout(t);
   }, [title, subject]); // eslint-disable-line
+
+  if (!isLoaded && !note) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-soft">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-gold border-t-transparent" />
+          <p className="text-sm font-medium text-muted-foreground">Loading document...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!note) {
     return (
@@ -117,8 +150,8 @@ function NoteEditorPage() {
     if (!file || !editor) return;
     try {
       const url = await uploadFile(file);
-      editor.chain().focus().setImage({ src: url }).run();
-    } catch (err) {
+      editor?.chain().focus().setImage({ src: url }).run();
+    } catch (err: any) {
       console.error("Image upload failed", err);
     }
     e.target.value = "";
@@ -129,7 +162,7 @@ function NoteEditorPage() {
   };
   const insertLink = () => {
     const url = prompt("Link URL:");
-    if (url && editor) editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+    if (url && editor) editor?.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   };
 
   return (
@@ -151,28 +184,31 @@ function NoteEditorPage() {
               placeholder="Untitled document"
               className="min-w-0 max-w-md rounded border-0 bg-transparent px-2 py-1 text-base font-medium outline-none hover:bg-black/5 focus:bg-white focus:ring-1 focus:ring-[#1a73e8]"
             />
-            <button className="rounded p-1.5 text-muted-foreground hover:bg-black/5" title="Star">
-              <Star className="h-4 w-4" />
-            </button>
+
             {savedAt && (
               <span className="hidden items-center gap-1 text-xs text-muted-foreground md:inline-flex">
                 <Check className="h-3.5 w-3.5 text-emerald-600" /> Saved
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 px-2 text-xs text-muted-foreground">
-            <span className="rounded px-2 py-0.5">File</span>
-            <span className="rounded px-2 py-0.5">Edit</span>
-            <span className="rounded px-2 py-0.5">View</span>
-            <span className="rounded px-2 py-0.5">Insert</span>
-            <span className="rounded px-2 py-0.5">Format</span>
-          </div>
+
         </div>
         <button
-          onClick={() => setQuizOpen(true)}
+          onClick={async () => {
+            if (editor) {
+              const toastId = toast.loading("Saving...");
+              try {
+                await update(note.id, { html: editor.getHTML(), title, subject });
+                setSavedAt(new Date().toLocaleTimeString());
+                toast.success("Note saved successfully!", { id: toastId });
+              } catch (e: any) {
+                toast.error(e.message || "Failed to save note.", { id: toastId });
+              }
+            }
+          }}
           className="inline-flex items-center gap-1.5 rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-gold-foreground hover:brightness-110"
         >
-          <Brain className="h-3.5 w-3.5" /> Take Test
+          <Save className="h-3.5 w-3.5" /> Save Note
         </button>
       </div>
 
@@ -224,37 +260,62 @@ function NoteEditorPage() {
         <TBtn icon={ListOrdered} title="Numbered list" active={editor?.isActive("orderedList")} onClick={() => editor?.chain().focus().toggleOrderedList().run()} />
         <TBtn icon={Quote} title="Blockquote" active={editor?.isActive("blockquote")} onClick={() => editor?.chain().focus().toggleBlockquote().run()} />
 
-        {/* Subject (right) */}
-        <div className="ml-auto flex items-center gap-1.5">
-          <Type className="h-3.5 w-3.5 text-muted-foreground" />
-          <select
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            className="h-7 rounded border-0 bg-transparent px-2 text-xs hover:bg-white/70 focus:bg-white"
-          >
-            {SUBJECTS.map((s) => <option key={s}>{s}</option>)}
-          </select>
-        </div>
+
       </div>
 
       {/* Document area */}
       <div className="flex flex-1 overflow-hidden">
         {/* Document tabs sidebar */}
-        <aside className="hidden w-56 shrink-0 border-r border-[#e8eaed] bg-white p-3 md:block">
+        <aside className="hidden w-56 shrink-0 flex-col border-r border-[#e8eaed] bg-white p-3 md:flex">
           <div className="mb-2 flex items-center justify-between px-2">
             <span className="text-xs font-medium text-[#444746]">Document tabs</span>
-            <button className="flex h-6 w-6 items-center justify-center rounded-full text-[#444746] hover:bg-[#e8f0fe]" title="Add tab">
+            <button 
+              onClick={async () => {
+                const toastId = toast.loading("Creating note...");
+                try {
+                  const created = await add({ id: "", title: "Untitled document", subject: "Other", tags: [], html: "<p></p>" });
+                  if (created) {
+                    toast.success("Note created!", { id: toastId });
+                    navigate({ to: "/dashboard/notes/$noteId", params: { noteId: created.id } });
+                  }
+                } catch(e: any) {
+                  toast.error(e.message || "Failed to create", { id: toastId });
+                }
+              }}
+              className="flex h-6 w-6 items-center justify-center rounded-full text-[#444746] hover:bg-[#e8f0fe]" 
+              title="Add tab"
+            >
               <Plus className="h-3.5 w-3.5" />
             </button>
           </div>
-          <button className="flex w-full items-center gap-2 rounded-md bg-[#c2e7ff] px-3 py-2 text-left text-sm">
-            <FileText className="h-4 w-4 text-[#1a73e8]" />
-            <span className="flex-1 truncate text-[#001d35]">{title || "Tab 1"}</span>
-          </button>
-          <button className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[#f1f3f4]">
-            <FileText className="h-4 w-4 text-[#444746]" />
-            <span className="flex-1 truncate text-[#202124]">Tab 2</span>
-          </button>
+          <div className="flex-1 overflow-y-auto pr-1">
+            {notes.map((n, i) => {
+              const isActive = n.id === note.id;
+              return (
+                <div 
+                  key={n.id}
+                  onClick={() => navigate({ to: "/dashboard/notes/$noteId", params: { noteId: n.id } })}
+                  className={`group mt-1 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${isActive ? 'bg-[#c2e7ff] text-[#001d35]' : 'hover:bg-[#f1f3f4] text-[#202124]'}`}
+                >
+                  <FileText className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#1a73e8]' : 'text-[#444746]'}`} />
+                  <span className="flex-1 truncate">{n.title || `Tab ${i + 1}`}</span>
+                  <button 
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      if (confirm("Are you sure you want to delete this note?")) {
+                         await remove(n.id);
+                         if (isActive) navigate({ to: "/dashboard/notes" });
+                      }
+                    }}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-0 transition-opacity hover:bg-black/10 group-hover:opacity-100"
+                    title="Delete Note"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </aside>
 
         {/* Page area */}

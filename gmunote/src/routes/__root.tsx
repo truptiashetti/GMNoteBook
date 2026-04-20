@@ -64,10 +64,13 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+import { Toaster } from "sonner";
+
 function RootComponent() {
   return (
     <AuthProvider>
       <Outlet />
+      <Toaster position="top-right" richColors />
     </AuthProvider>
   );
 }

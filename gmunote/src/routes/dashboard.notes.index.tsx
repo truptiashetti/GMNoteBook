@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useMemo, useRef } from "react";
+import { toast } from "sonner";
 import { BookOpen, Plus, Search, Trash2, Edit3, Upload, FilePlus2, X, Share2 } from "lucide-react";
 import { DashboardLayout, PageHeader } from "@/components/DashboardLayout";
 import { useNotesStore, SUBJECTS, type Note } from "@/lib/notesStore";
 import { ShareNoteModal } from "@/components/ShareNoteModal";
 
-export const Route = createFileRoute("/dashboard/notes")({
+export const Route = createFileRoute("/dashboard/notes/")({
   component: Notes,
 });
 
@@ -49,15 +50,28 @@ function Notes() {
   const saveNewNote = async () => {
     const title = draftTitle.trim();
     if (!title) return;
+    
+    // Optimistic UI feedback
+    const toastId = toast.loading("Saving new note...");
+    
     const desc = draftDesc.trim();
     const html = desc
       ? `<h1>${escapeHtml(title)}</h1><p><em>${escapeHtml(desc)}</em></p><p><br/></p>`
       : `<h1>${escapeHtml(title)}</h1><p><br/></p>`;
-    const created = await add({
-      id: "", title, subject: SUBJECTS[0], tags: [], html,
-    });
-    setShowCreateModal(false);
-    if (created) navigate({ to: "/dashboard/notes/$noteId", params: { noteId: created.id } });
+      
+    try {
+      const created = await add({
+        id: "", title, subject: SUBJECTS[0], tags: [], html,
+      });
+      setShowCreateModal(false);
+      if (created) {
+        toast.success("Note created!", { id: toastId });
+        navigate({ to: "/dashboard/notes/$noteId", params: { noteId: created.id } });
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Failed to create note! Please try again.", { id: toastId });
+    }
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -191,8 +205,8 @@ function Notes() {
                     className="prose-note mt-2 line-clamp-3 text-sm text-muted-foreground"
                     dangerouslySetInnerHTML={{ 
                       __html: (n.html || "<em>No content</em>")
-                        .replaceAll("Open original document", "Open Notes")
-                        .replaceAll("Open PDF", "Open Notes")
+                        .replaceAll("Open original document", "Open Document")
+                        .replaceAll("Open Notes", n.html.toLowerCase().includes(".pdf") ? "Open PDF" : "Open Note")
                         // Strip links from preview to keep the card clickable as a whole
                         .replace(/<a\b[^>]*>(.*?)<\/a>/gi, "$1")
                         // Remove iframes from preview to avoid cluttering the card
@@ -201,7 +215,19 @@ function Notes() {
                   />
                   <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
                     <span>📅 {n.updated}</span>
-                    <span className="font-semibold text-gold group-hover:underline">Open Notes →</span>
+                    <button
+                      onClick={(e) => {
+                        const m = (n.html.match(/src="([^"]+)"/) || n.html.match(/href="([^"]+)"/));
+                        if (m && m[1] && (n.html.includes("<iframe") || n.html.toLowerCase().includes(".pdf"))) {
+                           e.preventDefault();
+                           e.stopPropagation();
+                           window.open(m[1], "_blank");
+                        }
+                      }}
+                      className="font-semibold text-gold hover:underline"
+                    >
+                      {n.html.includes("<iframe") || n.html.toLowerCase().includes(".pdf") ? "Open PDF →" : "Open Note →"}
+                    </button>
                   </div>
                 </Link>
               ))}

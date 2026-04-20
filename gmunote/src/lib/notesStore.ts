@@ -41,10 +41,12 @@ function toNote(r: DBNote): Note {
 export function useNotesStore() {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!user) {
       setNotes([]);
+      setIsLoaded(false);
       return;
     }
     try {
@@ -52,6 +54,8 @@ export function useNotesStore() {
       setNotes(rows.map(toNote));
     } catch (e) {
       console.error("Failed to load notes", e);
+    } finally {
+      setIsLoaded(true);
     }
   }, [user]);
 
@@ -61,6 +65,7 @@ export function useNotesStore() {
 
   return {
     notes,
+    isLoaded,
     get: (id: string) => notes.find((n) => n.id === id),
     add: async (n: Omit<Note, "date" | "updated"> & { date?: string; updated?: string }) => {
       if (!user) return;
@@ -81,11 +86,14 @@ export function useNotesStore() {
       if (patch.tags !== undefined) dbPatch.tags = patch.tags;
       if (patch.html !== undefined) dbPatch.html = patch.html;
       // Optimistic update
+      const prevNotes = notes;
       setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, updated: fmt(new Date().toISOString()) } : n)));
       try {
         await notesApi.update(id, dbPatch);
       } catch (e) {
         console.error("Failed to update note", e);
+        setNotes(prevNotes);
+        throw e;
       }
     },
     remove: async (id: string) => {

@@ -17,9 +17,9 @@ import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as DashboardProfileRouteImport } from './routes/dashboard.profile'
 import { Route as DashboardPlannerRouteImport } from './routes/dashboard.planner'
 import { Route as DashboardNotificationsRouteImport } from './routes/dashboard.notifications'
-import { Route as DashboardNotesRouteImport } from './routes/dashboard.notes'
 import { Route as DashboardCareerRouteImport } from './routes/dashboard.career'
 import { Route as DashboardAiRouteImport } from './routes/dashboard.ai'
+import { Route as DashboardNotesIndexRouteImport } from './routes/dashboard.notes.index'
 import { Route as DashboardSharedShareIdRouteImport } from './routes/dashboard.shared.$shareId'
 import { Route as DashboardNotesNoteIdRouteImport } from './routes/dashboard.notes.$noteId'
 
@@ -63,11 +63,6 @@ const DashboardNotificationsRoute = DashboardNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => DashboardRoute,
 } as any)
-const DashboardNotesRoute = DashboardNotesRouteImport.update({
-  id: '/notes',
-  path: '/notes',
-  getParentRoute: () => DashboardRoute,
-} as any)
 const DashboardCareerRoute = DashboardCareerRouteImport.update({
   id: '/career',
   path: '/career',
@@ -78,15 +73,20 @@ const DashboardAiRoute = DashboardAiRouteImport.update({
   path: '/ai',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardNotesIndexRoute = DashboardNotesIndexRouteImport.update({
+  id: '/notes/',
+  path: '/notes/',
+  getParentRoute: () => DashboardRoute,
+} as any)
 const DashboardSharedShareIdRoute = DashboardSharedShareIdRouteImport.update({
   id: '/shared/$shareId',
   path: '/shared/$shareId',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardNotesNoteIdRoute = DashboardNotesNoteIdRouteImport.update({
-  id: '/$noteId',
-  path: '/$noteId',
-  getParentRoute: () => DashboardNotesRoute,
+  id: '/notes/$noteId',
+  path: '/notes/$noteId',
+  getParentRoute: () => DashboardRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -96,13 +96,13 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/dashboard/ai': typeof DashboardAiRoute
   '/dashboard/career': typeof DashboardCareerRoute
-  '/dashboard/notes': typeof DashboardNotesRouteWithChildren
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/planner': typeof DashboardPlannerRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/dashboard/notes/$noteId': typeof DashboardNotesNoteIdRoute
   '/dashboard/shared/$shareId': typeof DashboardSharedShareIdRoute
+  '/dashboard/notes/': typeof DashboardNotesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,13 +110,13 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/dashboard/ai': typeof DashboardAiRoute
   '/dashboard/career': typeof DashboardCareerRoute
-  '/dashboard/notes': typeof DashboardNotesRouteWithChildren
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/planner': typeof DashboardPlannerRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard': typeof DashboardIndexRoute
   '/dashboard/notes/$noteId': typeof DashboardNotesNoteIdRoute
   '/dashboard/shared/$shareId': typeof DashboardSharedShareIdRoute
+  '/dashboard/notes': typeof DashboardNotesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -126,13 +126,13 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/dashboard/ai': typeof DashboardAiRoute
   '/dashboard/career': typeof DashboardCareerRoute
-  '/dashboard/notes': typeof DashboardNotesRouteWithChildren
   '/dashboard/notifications': typeof DashboardNotificationsRoute
   '/dashboard/planner': typeof DashboardPlannerRoute
   '/dashboard/profile': typeof DashboardProfileRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/dashboard/notes/$noteId': typeof DashboardNotesNoteIdRoute
   '/dashboard/shared/$shareId': typeof DashboardSharedShareIdRoute
+  '/dashboard/notes/': typeof DashboardNotesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -143,13 +143,13 @@ export interface FileRouteTypes {
     | '/signup'
     | '/dashboard/ai'
     | '/dashboard/career'
-    | '/dashboard/notes'
     | '/dashboard/notifications'
     | '/dashboard/planner'
     | '/dashboard/profile'
     | '/dashboard/'
     | '/dashboard/notes/$noteId'
     | '/dashboard/shared/$shareId'
+    | '/dashboard/notes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -157,13 +157,13 @@ export interface FileRouteTypes {
     | '/signup'
     | '/dashboard/ai'
     | '/dashboard/career'
-    | '/dashboard/notes'
     | '/dashboard/notifications'
     | '/dashboard/planner'
     | '/dashboard/profile'
     | '/dashboard'
     | '/dashboard/notes/$noteId'
     | '/dashboard/shared/$shareId'
+    | '/dashboard/notes'
   id:
     | '__root__'
     | '/'
@@ -172,13 +172,13 @@ export interface FileRouteTypes {
     | '/signup'
     | '/dashboard/ai'
     | '/dashboard/career'
-    | '/dashboard/notes'
     | '/dashboard/notifications'
     | '/dashboard/planner'
     | '/dashboard/profile'
     | '/dashboard/'
     | '/dashboard/notes/$noteId'
     | '/dashboard/shared/$shareId'
+    | '/dashboard/notes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -246,13 +246,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardNotificationsRouteImport
       parentRoute: typeof DashboardRoute
     }
-    '/dashboard/notes': {
-      id: '/dashboard/notes'
-      path: '/notes'
-      fullPath: '/dashboard/notes'
-      preLoaderRoute: typeof DashboardNotesRouteImport
-      parentRoute: typeof DashboardRoute
-    }
     '/dashboard/career': {
       id: '/dashboard/career'
       path: '/career'
@@ -267,6 +260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAiRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/notes/': {
+      id: '/dashboard/notes/'
+      path: '/notes'
+      fullPath: '/dashboard/notes/'
+      preLoaderRoute: typeof DashboardNotesIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
     '/dashboard/shared/$shareId': {
       id: '/dashboard/shared/$shareId'
       path: '/shared/$shareId'
@@ -276,46 +276,36 @@ declare module '@tanstack/react-router' {
     }
     '/dashboard/notes/$noteId': {
       id: '/dashboard/notes/$noteId'
-      path: '/$noteId'
+      path: '/notes/$noteId'
       fullPath: '/dashboard/notes/$noteId'
       preLoaderRoute: typeof DashboardNotesNoteIdRouteImport
-      parentRoute: typeof DashboardNotesRoute
+      parentRoute: typeof DashboardRoute
     }
   }
 }
 
-interface DashboardNotesRouteChildren {
-  DashboardNotesNoteIdRoute: typeof DashboardNotesNoteIdRoute
-}
-
-const DashboardNotesRouteChildren: DashboardNotesRouteChildren = {
-  DashboardNotesNoteIdRoute: DashboardNotesNoteIdRoute,
-}
-
-const DashboardNotesRouteWithChildren = DashboardNotesRoute._addFileChildren(
-  DashboardNotesRouteChildren,
-)
-
 interface DashboardRouteChildren {
   DashboardAiRoute: typeof DashboardAiRoute
   DashboardCareerRoute: typeof DashboardCareerRoute
-  DashboardNotesRoute: typeof DashboardNotesRouteWithChildren
   DashboardNotificationsRoute: typeof DashboardNotificationsRoute
   DashboardPlannerRoute: typeof DashboardPlannerRoute
   DashboardProfileRoute: typeof DashboardProfileRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
+  DashboardNotesNoteIdRoute: typeof DashboardNotesNoteIdRoute
   DashboardSharedShareIdRoute: typeof DashboardSharedShareIdRoute
+  DashboardNotesIndexRoute: typeof DashboardNotesIndexRoute
 }
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardAiRoute: DashboardAiRoute,
   DashboardCareerRoute: DashboardCareerRoute,
-  DashboardNotesRoute: DashboardNotesRouteWithChildren,
   DashboardNotificationsRoute: DashboardNotificationsRoute,
   DashboardPlannerRoute: DashboardPlannerRoute,
   DashboardProfileRoute: DashboardProfileRoute,
   DashboardIndexRoute: DashboardIndexRoute,
+  DashboardNotesNoteIdRoute: DashboardNotesNoteIdRoute,
   DashboardSharedShareIdRoute: DashboardSharedShareIdRoute,
+  DashboardNotesIndexRoute: DashboardNotesIndexRoute,
 }
 
 const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
